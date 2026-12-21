@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3FA9FF">
+<title>솔아의 뉴스 오비</title>
+<style>
+/*
+  A look of its own — three things this page could be:
+  1) a Roblox-style obby course: chunky studded plastic blocks floating in a bright sky, spinning coins above them
+  2) a kid's newspaper: folded ink paper and photos
+  3) a sticker-filled quest board
+  Picked: the obby course. Ground: bright sky blue (#3FA9FF → #CFEFFF) with faint stud dots and blocky clouds.
+  Everything sits on floating blocks with dark outlines and thick bottom edges ("3D brick" shadows), chunky rounded
+  buttons that press down when tapped, and a HUD bar on top like a game screen. Dark mode is the same course at night:
+  deep navy sky, blocks lit by the moon, cards in midnight blue.
+*/
+
+:root{
+  --sky1:#3FA9FF; --sky2:#CFEFFF; --sky3:#E9F7FF;
+  --ink:#16213D; --muted:#45567F;
+  --card:#FFFFFF; --card-line:#16213D; --card-shadow:#16213D;
+  --soft:#EAF3FF; --soft-line:#BED6F5;
+  --hud:#FFFFFF; --hud-line:#16213D;
+  --cloud:rgba(255,255,255,.62);
+  --yellow:#FFD23F; --orange:#FF9A3D; --green:#3ED07A; --pink:#FF6FB5; --blue:#69C4FF;
+  --good:#178A45; --bad:#D2383D;
+  --gauge-bg:#D6E4F7;
+  --hard-ink:#16213D; /* ink on bright blocks and buttons, same in both modes */
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --sky1:#07143A; --sky2:#142C68; --sky3:#0A1947;
+    --ink:#F2F6FF; --muted:#ADBDE0;
+    --card:#182650; --card-line:#41528A; --card-shadow:#050B1C;
+    --soft:#22305E; --soft-line:#3A4C82;
+    --hud:#111C40; --hud-line:#41528A;
+    --cloud:rgba(255,255,255,.07);
+    --good:#4ADE80; --bad:#FF7A7A;
+    --gauge-bg:#2C3B6B;
+  }
+}
+
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{
+  font-family:"Pretendard","NSKR",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  color:var(--ink); line-height:1.45; min-height:100vh; overflow-x:hidden;
+  padding-bottom:calc(30px + env(safe-area-inset-bottom));
+  background:var(--sky2);
+}
+body::before{
+  content:""; position:fixed; inset:0; z-index:-2; pointer-events:none;
+  background:linear-gradient(180deg,var(--sky1) 0%,var(--sky2) 52%,var(--sky3) 100%);
+}
+body::after{
+  content:""; position:fixed; inset:0; z-index:-2; pointer-events:none;
+  background-image:radial-gradient(rgba(255,255,255,.20) 18%, transparent 21%);
+  background-size:26px 26px;
+}
+@media (prefers-color-scheme: dark){
+  body::after{background-image:radial-gradient(rgba(255,255,255,.06) 18%, transparent 21%)}
+}
+
+/* ── sky decoration: blocky clouds + spinning coins ── */
+.deco{position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden}
+.cloud{position:absolute; background:var(--cloud); border-radius:14px}
+.cloud::before,.cloud::after{content:""; position:absolute; background:var(--cloud); border-radius:12px}
+.cloud.c1{width:98px;height:22px;left:-14px;top:24%}
+.cloud.c1::before{width:44px;height:44px;left:16px;top:-22px}
+.cloud.c1::after{width:30px;height:30px;left:56px;top:-14px}
+.cloud.c2{width:120px;height:24px;right:-26px;top:58%}
+.cloud.c2::before{width:52px;height:52px;left:20px;top:-28px}
+.cloud.c2::after{width:34px;height:34px;left:74px;top:-16px}
+.cloud.c3{width:80px;height:18px;left:8%;top:84%}
+.cloud.c3::before{width:36px;height:36px;left:14px;top:-18px}
+.deco .spin{position:absolute; font-size:26px; animation:spincoin 2.6s ease-in-out infinite; opacity:.9}
+.deco .s1{left:5%;top:15%; animation-delay:.2s}
+.deco .s2{right:4%;top:34%; animation-delay:1.1s}
+.deco .s3{left:10%;top:50%; animation-delay:1.8s}
+.deco .s4{right:9%;top:76%; animation-delay:.7s}
+
+/* ── HUD header ── */
+.hud{position:sticky; top:0; z-index:30; background:var(--hud); border-bottom:3px solid var(--hud-line); box-shadow:0 5px 0 rgba(22,33,61,.14)}
+.hud-in{max-width:760px; margin:0 auto; padding:calc(8px + env(safe-area-inset-top)) 14px 10px}
+.hud-top{display:flex; align-items:center; gap:8px; margin-bottom:4px}
+.hud-top h1{font-family:"Jua","NSKR",sans-serif; font-weight:400; font-size:21px; letter-spacing:.005em; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.shopbtn{flex:0 0 auto; height:40px; padding:0 12px; font-family:"Jua",sans-serif; font-size:15px; font-weight:400; color:var(--hard-ink); background:var(--yellow); border:2.5px solid var(--hard-ink); border-radius:999px; box-shadow:0 4px 0 var(--hard-ink); cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap}
+.shopbtn:active{transform:translateY(3px); box-shadow:0 1px 0 var(--hard-ink)}
+.hud-row{display:flex; align-items:center; gap:10px}
+.avatar-btn{background:none; border:none; padding:0; cursor:pointer; min-height:44px; display:flex; align-items:flex-end; flex:0 0 auto}
+.lvl{flex:1; min-width:0}
+.lvl-line{display:flex; align-items:center; gap:6px; font-family:"Jua",sans-serif; font-size:17px; line-height:1.1}
+.lvl-line b{font-weight:400; color:var(--ink)}
+.starpill{margin-left:auto; font-size:14.5px; background:var(--soft); border:2px solid var(--soft-line); border-radius:999px; padding:1px 9px; color:var(--ink); white-space:nowrap}
+.gauge{display:flex; gap:4px; margin-top:5px; height:12px}
+.gauge i{flex:1; border-radius:99px; background:var(--gauge-bg); border:2px solid var(--card-line)}
+.gauge i.on{background:var(--yellow); border-color:var(--hard-ink)}
+.coinpill{flex:0 0 auto; display:inline-flex; align-items:center; gap:4px; background:var(--yellow); color:var(--hard-ink); border:2.5px solid var(--hard-ink); border-radius:999px; padding:5px 12px; font-family:"Jua",sans-serif; font-size:19px; line-height:1; box-shadow:0 4px 0 var(--hard-ink); white-space:nowrap}
+.coinpill b{font-weight:400}
+.coinpill.bump{animation:bump .45s ease}
+@keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.18)}100%{transform:scale(1)}}
+.langrow{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin-top:8px}
+.langbtn{min-width:0; min-height:46px; padding:0 4px; display:flex; align-items:center; justify-content:center; gap:5px; font-family:inherit; font-weight:800; font-size:14.5px; color:var(--ink); background:var(--soft); border:2.5px solid var(--card-line); border-radius:14px; box-shadow:0 4px 0 var(--card-line); cursor:pointer; white-space:nowrap}
+.langbtn[aria-pressed="true"]{background:var(--yellow); color:var(--hard-ink); border-color:var(--hard-ink); box-shadow:0 4px 0 var(--hard-ink)}
+.langbtn:active{transform:translateY(3px); box-shadow:0 1px 0 var(--card-line)}
+
+/* ── main ── */
+.main{position:relative; z-index:1; max-width:760px; margin:0 auto; padding:12px 14px 24px}
+
+/* ── map ── */
+.map-hint{display:block; width:fit-content; max-width:100%; margin:2px auto 14px; padding:7px 14px; background:var(--card); border:2.5px solid var(--card-line); border-radius:999px; font-size:14px; font-weight:800; text-align:center; line-height:1.3}
+.map{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px 10px; max-width:540px; margin:0 auto; padding-bottom:14px}
+.stage{position:relative; min-width:0; min-height:106px; padding:9px 4px 11px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+  background-color:var(--c);
+  background-image:radial-gradient(rgba(255,255,255,.34) 20%, transparent 22%);
+  background-size:16px 16px;
+  border:3px solid var(--hard-ink); border-radius:18px;
+  box-shadow:0 6px 0 var(--d), 0 9px 0 var(--hard-ink);
+  cursor:pointer; font-family:inherit; color:var(--hard-ink); overflow:visible}
+.stage:active{transform:translateY(4px); box-shadow:0 2px 0 var(--d), 0 5px 0 var(--hard-ink)}
+.stage.col1{margin-top:14px}
+.stage.next{animation:bob 1.15s ease-in-out infinite; box-shadow:0 0 0 4px var(--yellow), 0 0 0 7px var(--hard-ink), 0 6px 0 var(--d), 0 9px 0 var(--hard-ink); z-index:2}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.st-day{font-family:"Jua",sans-serif; font-size:13.5px; line-height:1; background:var(--hard-ink); color:#fff; padding:3px 8px; border-radius:999px}
+.st-emoji{font-size:28px; line-height:1.12}
+.st-who{display:inline-flex; align-items:center; gap:2px; max-width:100%; padding:1px 6px; font-size:10.5px; font-weight:800; line-height:1.35; background:rgba(255,255,255,.9); color:var(--hard-ink); border-radius:999px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.st-dots{display:flex; gap:3px}
+.st-dots i{width:9px; height:9px; border-radius:50%; background:rgba(22,33,61,.22); border:1.5px solid var(--hard-ink)}
+.st-dots i.on{background:#fff}
+.st-flag{position:absolute; top:-12px; right:-5px; font-size:24px; line-height:1; filter:drop-shadow(0 2px 0 rgba(0,0,0,.25))}
+.st-go{position:absolute; bottom:-15px; left:50%; transform:translateX(-50%); padding:2px 9px; background:var(--yellow); border:2.5px solid var(--hard-ink); border-radius:999px; font-size:11px; font-weight:900; line-height:1.45; color:var(--hard-ink); white-space:nowrap; z-index:3}
+.stage.finish{--c:#FFE066; --d:#C79A12}
+.stage.finish.all{animation:rainbow 2.6s linear infinite}
+.st-finish{font-family:"Jua",sans-serif; font-size:14px}
+@keyframes rainbow{0%{filter:hue-rotate(0deg)}100%{filter:hue-rotate(360deg)}}
+
+/* ── shared buttons / chips ── */
+.btn{font-family:"Pretendard",sans-serif; font-weight:900; font-size:16px; min-height:48px; padding:0 16px; border-radius:16px; border:2.5px solid var(--hard-ink); box-shadow:0 5px 0 var(--hard-ink); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; color:var(--hard-ink); background:#fff; transition:transform .06s; line-height:1.2}
+.btn:active:not(:disabled){transform:translateY(3px); box-shadow:0 2px 0 var(--hard-ink)}
+.btn.primary{background:var(--yellow)}
+.btn.green{background:var(--green)}
+.btn.listen{background:var(--blue)}
+.btn.is-done{background:var(--green); pointer-events:none; opacity:1; filter:none; box-shadow:0 4px 0 var(--hard-ink)}
+.btn.speaking{background:var(--yellow)}
+.btn.ghost{background:var(--card); color:var(--ink); border-color:var(--card-line); box-shadow:0 5px 0 var(--card-shadow)}
+.btn.sm{min-height:42px; font-size:14px; padding:0 12px; border-radius:13px; box-shadow:0 4px 0 var(--hard-ink)}
+.btn.ghost.sm{box-shadow:0 4px 0 var(--card-shadow)}
+.btn:disabled:not(.is-done){filter:grayscale(.55); opacity:.62; box-shadow:none; transform:none; cursor:default}
+.btn:focus-visible,.stage:focus-visible,.langbtn:focus-visible,.opt:focus-visible,.shopbtn:focus-visible{outline:3px solid var(--pink); outline-offset:2px}
+
+/* ── day view ── */
+.daybar{display:flex; align-items:center; gap:8px; margin:2px 0 12px; min-width:0}
+.daytag{font-family:"Jua",sans-serif; font-size:22px; line-height:1.2; background:var(--yellow); color:var(--hard-ink); border:2.5px solid var(--hard-ink); border-radius:12px; padding:3px 13px; box-shadow:0 4px 0 var(--hard-ink); white-space:nowrap}
+.whobadge{margin-left:auto; display:inline-flex; align-items:center; gap:4px; padding:6px 11px; font-size:13.5px; font-weight:900; color:var(--hard-ink); border:2.5px solid var(--hard-ink); border-radius:999px; box-shadow:0 3px 0 var(--hard-ink); white-space:nowrap}
+.whobadge.nanny,.who-banner.nanny{background:#B8F3C9}
+.whobadge.mom,.who-banner.mom{background:#FFD1E5}
+
+.clear-banner{background:linear-gradient(180deg,#FFE066,#FFB02E); color:var(--hard-ink); border:3px solid var(--hard-ink); border-radius:22px; box-shadow:0 6px 0 var(--hard-ink); padding:16px 14px; margin-bottom:18px; text-align:center}
+.cb-emoji{font-size:38px; line-height:1}
+.cb-title{font-family:"Jua",sans-serif; font-size:27px; line-height:1.2; margin:4px 0 2px}
+.cb-sub{font-weight:800; font-size:15px; margin-bottom:12px}
+.cb-btns{display:flex; gap:8px; justify-content:center; flex-wrap:wrap}
+.clear-banner .btn{background:#fff; color:var(--hard-ink); border-color:var(--hard-ink); box-shadow:0 5px 0 var(--hard-ink)}
+.clear-banner .btn.primary{background:var(--hard-ink); color:#fff}
+
+.qcard{position:relative; min-width:0; background:var(--card); border:3px solid var(--card-line); border-radius:22px; box-shadow:0 6px 0 var(--card-shadow); padding:14px 14px 16px; margin-bottom:18px}
+.qcard.current{box-shadow:0 0 0 4px var(--yellow), 0 6px 0 var(--card-shadow)}
+.qhead{display:flex; align-items:center; gap:8px; margin-bottom:10px}
+.stepchip{flex:0 0 auto; width:30px; height:30px; border-radius:10px; background:var(--yellow); border:2.5px solid var(--hard-ink); box-shadow:0 3px 0 var(--hard-ink); color:var(--hard-ink); font-family:"Jua",sans-serif; font-size:17px; line-height:1; display:flex; align-items:center; justify-content:center}
+.qcard.done .stepchip{background:var(--green)}
+.qlabel{font-family:"Jua",sans-serif; font-size:18px; line-height:1.2; min-width:0}
+.reward{margin-left:auto; flex:0 0 auto; padding:3px 9px; font-size:13.5px; font-weight:900; background:var(--soft); border:2px solid var(--soft-line); border-radius:999px; white-space:nowrap}
+.qcard.done .reward{opacity:.55}
+.your-turn{position:absolute; top:-13px; right:12px; padding:3px 10px; background:var(--pink); color:var(--hard-ink); border:2.5px solid var(--hard-ink); border-radius:999px; box-shadow:0 3px 0 var(--hard-ink); font-size:12px; font-weight:900; line-height:1.4; white-space:nowrap; z-index:2}
+
+.news-top{display:flex; align-items:center; gap:12px; margin-bottom:10px}
+.news-art{flex:0 0 auto; width:86px; height:86px; display:flex; align-items:center; justify-content:center; font-size:46px; line-height:1;
+  background-color:var(--c); background-image:radial-gradient(rgba(255,255,255,.34) 20%, transparent 22%); background-size:16px 16px;
+  border:3px solid var(--hard-ink); border-radius:20px; box-shadow:0 5px 0 var(--d), 0 8px 0 var(--hard-ink)}
+.news-head{font-family:"Jua",sans-serif; font-weight:400; font-size:24px; line-height:1.24; letter-spacing:-.005em; min-width:0; word-break:keep-all; overflow-wrap:anywhere}
+.news-body{font-size:18.5px; font-weight:600; line-height:1.62; letter-spacing:-.01em; margin-bottom:12px; word-break:keep-all; overflow-wrap:anywhere}
+.news-body .sent{display:block; margin:3px 0}
+.qbtns{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+.qbtns .grow{flex:1 1 auto; min-width:0}
+.qmsg{min-height:22px; margin:8px 0 10px; font-size:16px; font-weight:900; line-height:1.35}
+.qmsg.ok{color:var(--good)}
+.qmsg.no{color:var(--bad)}
+
+.quiz-q{font-family:"Jua",sans-serif; font-weight:400; font-size:21px; line-height:1.3; margin-bottom:10px; word-break:keep-all; overflow-wrap:anywhere}
+.opts{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px}
+.opt{position:relative; min-width:0; min-height:94px; padding:8px 4px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; background:var(--soft); border:2.5px solid var(--card-line); border-radius:16px; box-shadow:0 4px 0 var(--card-shadow); cursor:pointer; font-family:inherit; color:var(--ink)}
+.opt:active:not(:disabled){transform:translateY(3px); box-shadow:0 1px 0 var(--card-shadow)}
+.opt-e{font-size:30px; line-height:1}
+.opt-t{font-size:13.5px; font-weight:800; line-height:1.25; text-align:center; word-break:keep-all; overflow-wrap:anywhere}
+.opt.right{background:var(--green); border-color:var(--hard-ink); color:var(--hard-ink); box-shadow:0 4px 0 var(--hard-ink)}
+.opt.right .opt-ok{position:absolute; top:-10px; right:-6px; width:26px; height:26px; border-radius:50%; background:var(--hard-ink); color:#fff; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:900}
+.opt.dim{opacity:.48}
+.opt.wrong{animation:shake .42s; background:#FFD9D9; border-color:var(--bad); color:var(--hard-ink)}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+
+.who-banner{display:inline-flex; align-items:center; gap:6px; margin-bottom:10px; padding:5px 12px; font-size:15px; font-weight:900; color:var(--hard-ink); border:2.5px solid var(--hard-ink); border-radius:999px; box-shadow:0 3px 0 var(--hard-ink)}
+.act-title{font-family:"Jua",sans-serif; font-weight:400; font-size:23px; line-height:1.26; margin-bottom:10px; word-break:keep-all; overflow-wrap:anywhere}
+.supplies{background:var(--soft); border:2px solid var(--soft-line); border-radius:14px; padding:9px 12px; margin-bottom:12px; font-size:15.5px; font-weight:700; line-height:1.45}
+.supplies b{font-weight:900; margin-right:4px}
+.steps{list-style:none; display:flex; flex-direction:column; gap:10px; margin-bottom:12px}
+.steps li{display:flex; gap:9px; align-items:flex-start; font-size:17.5px; font-weight:700; line-height:1.42; letter-spacing:-.01em; word-break:keep-all; overflow-wrap:anywhere}
+.steps .num{flex:0 0 auto; width:28px; height:28px; margin-top:0; display:flex; align-items:center; justify-content:center; background:var(--c); border:2.5px solid var(--hard-ink); border-radius:9px; box-shadow:0 3px 0 var(--hard-ink); color:var(--hard-ink); font-family:"Jua",sans-serif; font-size:16px; line-height:1}
+.tip{font-size:14.5px; font-weight:600; line-height:1.45; color:var(--muted); margin-bottom:12px}
+
+/* ── shop ── */
+.shop-head{display:flex; align-items:center; gap:8px; margin:2px 0 12px}
+.shop-coin{margin-left:auto; display:inline-flex; align-items:center; gap:4px; background:var(--yellow); color:var(--hard-ink); border:2.5px solid var(--hard-ink); border-radius:999px; padding:5px 12px; font-family:"Jua",sans-serif; font-size:19px; line-height:1; box-shadow:0 4px 0 var(--hard-ink)}
+.shop-preview{display:flex; align-items:center; gap:20px; background:var(--card); border:3px solid var(--card-line); border-radius:22px; box-shadow:0 6px 0 var(--card-shadow); padding:12px 16px; margin-bottom:16px; min-width:0}
+.sp-txt{min-width:0}
+.sp-title{font-family:"Jua",sans-serif; font-size:22px; line-height:1.25}
+.sp-sub{font-size:14px; font-weight:600; line-height:1.42; color:var(--muted); margin-top:2px}
+.shopsec{display:inline-block; margin:12px 2px 10px; padding:3px 12px; font-family:"Jua",sans-serif; font-weight:400; font-size:19px; line-height:1.35; background:var(--card); border:2.5px solid var(--card-line); border-radius:999px}
+.shopgrid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 10px; margin-bottom:6px}
+.item{position:relative; min-width:0; display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px 8px 12px; text-align:center; background:var(--card); border:3px solid var(--card-line); border-radius:18px; box-shadow:0 5px 0 var(--card-shadow)}
+.item.eq{box-shadow:0 0 0 4px var(--yellow), 0 5px 0 var(--card-shadow)}
+.item-emoji{font-size:42px; line-height:1.1}
+.item-name{font-size:15px; font-weight:800; line-height:1.25; word-break:keep-all}
+.item-price{font-size:14px; font-weight:900}
+.item.owned .item-price{text-decoration:line-through; opacity:.5}
+.item .btn{width:100%; margin-top:4px}
+.eq-tag{position:absolute; top:-11px; right:8px; padding:2px 8px; background:var(--green); color:var(--hard-ink); border:2.5px solid var(--hard-ink); border-radius:999px; font-size:11px; font-weight:900; line-height:1.4; white-space:nowrap}
+
+/* ── block avatar (all sizes scale from font-size) ── */
+.avatar{position:relative; width:6.6em; height:7.6em; font-size:8.4px; flex:0 0 auto}
+.avatar.big{font-size:19px}
+.av-head{position:absolute; left:1.7em; top:1.5em; width:3.2em; height:2.9em; background:#FFD34D; border:.28em solid #16213D; border-radius:.75em}
+.av-eye{position:absolute; top:.72em; width:.42em; height:.58em; background:#16213D; border-radius:.16em}
+.av-eye.l{left:.72em}
+.av-eye.r{right:.72em}
+.av-mouth{position:absolute; left:50%; top:1.42em; width:1.05em; height:.6em; transform:translateX(-50%); border-bottom:.26em solid #16213D; border-radius:0 0 .9em .9em}
+.av-glasses{position:absolute; left:0; right:0; top:.14em; text-align:center; font-size:1.72em; line-height:1}
+.av-torso{position:absolute; left:2.05em; top:4.5em; width:2.5em; height:1.9em; background:#3FA9FF; border:.28em solid #16213D; border-radius:.55em}
+.av-arm{position:absolute; top:4.62em; width:.72em; height:1.78em; background:#FFD34D; border:.25em solid #16213D; border-radius:.45em}
+.av-arm.l{left:1.16em; transform:rotate(8deg)}
+.av-arm.r{right:1.16em; transform:rotate(-8deg)}
+.av-leg{position:absolute; top:6.32em; width:.95em; height:1.22em; background:#2F3E6B; border:.25em solid #16213D; border-radius:.28em .28em .42em .42em}
+.av-leg.l{left:2.12em}
+.av-leg.r{left:3.52em}
+.av-hat{position:absolute; left:50%; bottom:calc(100% - 1.9em); transform:translateX(-50%); height:2.3em; display:flex; align-items:flex-end; justify-content:center; pointer-events:none; filter:drop-shadow(0 .05em 0 rgba(0,0,0,.2))}
+.av-hat span{display:block; font-size:2.6em; line-height:1}
+.av-pet{position:absolute; right:-.45em; bottom:.15em; font-size:2.15em; line-height:1; filter:drop-shadow(0 .05em 0 rgba(0,0,0,.22))}
+
+/* ── toast + bursts ── */
+.toast{position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translate(-50%,14px); max-width:calc(100vw - 32px); padding:11px 18px; background:#16213D; color:#fff; border-radius:999px; font-size:14.5px; font-weight:700; text-align:center; opacity:0; pointer-events:none; transition:opacity .2s,transform .2s; z-index:80}
+.toast.show{opacity:1; transform:translate(-50%,0)}
+.burst{position:fixed; inset:0; pointer-events:none; z-index:70; overflow:hidden}
+.burst span{position:absolute; top:-10%; font-size:26px; line-height:1; animation:fall 1.2s ease-in forwards}
+.burst .gain{top:40%; left:50%; font-family:"Jua",sans-serif; font-size:36px; line-height:1.2; color:var(--hard-ink); background:var(--yellow); border:3px solid var(--hard-ink); border-radius:999px; padding:4px 20px; white-space:nowrap; animation:gainup 1.15s ease-out forwards}
+@keyframes fall{to{transform:translateY(118vh) rotate(320deg); opacity:.85}}
+@keyframes gainup{0%{transform:translate(-50%,20px) scale(.6); opacity:0}22%{transform:translate(-50%,0) scale(1.12); opacity:1}72%{opacity:1}100%{transform:translate(-50%,-46px) scale(1); opacity:0}}
+
+@media (max-width:340px){
+  .hud-top h1{font-size:18px}
+  .langbtn{font-size:13px; gap:3px}
+  .stage{min-height:98px}
+  .news-art{width:74px; height:74px; font-size:40px}
+  .news-head{font-size:21px}
+}
+</style>
+</head>
+<body>
+<audio id="news-audio" playsinline preload="auto"></audio>
+<div class="deco" aria-hidden="true">
+  <span class="cloud c1"></span><span class="cloud c2"></span><span class="cloud c3"></span>
+  <span class="spin s1">🪙</span><span class="spin s2">🪙</span><span class="spin s3">🪙</span><span class="spin s4">🪙</span>
+</div>
+<header class="hud" id="hud"></header>
+<main class="main" id="main"></main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ══════════════════════════════════════════════════════════════
+   Static content — everything the app needs, no network at all.
+   14 days × 3 languages (ko / id / en). 엄마랑: Day 4, 7, 11, 14.
+   ══════════════════════════════════════════════════════════════ */
+var LANGS = ['ko','id','en'];
+var LANG_TAG = {ko:'ko-KR', id:'id-ID', en:'en-US'};
+
+var I18N = {
+  ko: {
+    app:'솔아의 뉴스 오비', shopBtn:'🎁 샵', shopTitle:'보상 샵',
+    myAvatar:'내 아바타', shopHint:'코인을 모아 모자·안경·펫을 사서 갈아입어요!',
+    slot_hat:'모자', slot_glasses:'안경', slot_pet:'펫',
+    buy:'사기', equip:'입기', unequip:'벗기', wearing:'입는 중', notEnough:'코인 부족',
+    bought:'샀어요! 🎉', needMore:'코인이 조금 더 필요해요',
+    withNanny:'내니', withMom:'엄마', withNannyLong:'오늘은 내니랑 함께해요!', withMomLong:'오늘은 엄마랑 함께해요!',
+    q1:'뉴스 듣기', q2:'퀴즈', q3:'오늘의 미션',
+    listen:'듣기', stop:'멈춤',
+    heardBtn:'다 들었어요', heardDone:'다 들었어요',
+    correctMsg:'정답이야! 정말 잘했어! 🎉', wrongMsg:'아쉬워! 다시 해 봐 💪',
+    supplies:'준비물',
+    actBtn:'다 했어요', actDone:'미션 완료!',
+    turn:'👉 지금 할 차례!',
+    clearTitle:'스테이지 클리어!', clearSub:'3단계를 모두 깼어요! +60 🪙', nextStage:'다음 스테이지 ▶', toMap:'지도로',
+    backMap:'◀ 지도', mapHint:'반짝이는 블록을 눌러 오늘의 퀘스트를 시작해요!',
+    start:'시작', finish:'피니시',
+    finishCheer:'🏆 피니시! 14일 오비 코스를 모두 완주했어요!',
+    finishLock:'14일 블록을 모두 깨면 피니시가 열려요! (지금 {n}/14)',
+    lv:'Lv.', noTts:'소리를 불러오지 못했어요. 잠시 후 다시 눌러 봐요!'
+  },
+  id: {
+    app:'News Obby Sola', shopBtn:'🎁 Toko', shopTitle:'Toko Hadiah',
+    myAvatar:'Avatarku', shopHint:'Kumpulkan koin untuk membeli topi, kacamata, dan peliharaan!',
+    slot_hat:'Topi', slot_glasses:'Kacamata', slot_pet:'Peliharaan',
+    buy:'Beli', equip:'Pakai', unequip:'Lepas', wearing:'Dipakai', notEnough:'Koin kurang',
+    bought:'Berhasil beli! 🎉', needMore:'Koinmu masih kurang sedikit',
+    withNanny:'Nanny', withMom:'Ibu', withNannyLong:'Hari ini bermain bersama Nanny!', withMomLong:'Hari ini bermain bersama Ibu!',
+    q1:'Dengar berita', q2:'Kuis', q3:'Misi hari ini',
+    listen:'Dengar', stop:'Stop',
+    heardBtn:'Sudah dengar', heardDone:'Sudah dengar',
+    correctMsg:'Benar! Kamu hebat! 🎉', wrongMsg:'Belum tepat! Coba lagi ya 💪',
+    supplies:'Alat & bahan',
+    actBtn:'Sudah selesai', actDone:'Misi selesai!',
+    turn:'👉 Giliranmu sekarang!',
+    clearTitle:'Tahap selesai!', clearSub:'Kamu menyelesaikan 3 langkah! +60 🪙', nextStage:'Tahap berikut ▶', toMap:'Ke peta',
+    backMap:'◀ Peta', mapHint:'Ketuk blok yang berkilau untuk memulai misi hari ini!',
+    start:'Mulai', finish:'Finis',
+    finishCheer:'🏆 Finis! Kamu menamatkan obby 14 hari!',
+    finishLock:'Selesaikan semua 14 blok untuk membuka finis! ({n}/14)',
+    lv:'Lv.', noTts:'Suara belum bisa dimuat. Coba lagi sebentar ya!'
+  },
+  en: {
+    app:"Sola's News Obby", shopBtn:'🎁 Shop', shopTitle:'Reward Shop',
+    myAvatar:'My Avatar', shopHint:'Collect coins to buy hats, glasses and pets to wear!',
+    slot_hat:'Hats', slot_glasses:'Glasses', slot_pet:'Pets',
+    buy:'Buy', equip:'Wear', unequip:'Take off', wearing:'Wearing', notEnough:'Coins needed',
+    bought:'You got it! 🎉', needMore:'You need a few more coins',
+    withNanny:'Nanny', withMom:'Mom', withNannyLong:"Today's mission is with Nanny!", withMomLong:"Today's mission is with Mom!",
+    q1:'Listen to the news', q2:'Quiz', q3:"Today's mission",
+    listen:'Listen', stop:'Stop',
+    heardBtn:'I heard it', heardDone:'Heard it',
+    correctMsg:'Correct! Great job! 🎉', wrongMsg:'Not quite! Try again 💪',
+    supplies:'You need',
+    actBtn:'All done', actDone:'Mission complete!',
+    turn:'👉 Your turn now!',
+    clearTitle:'Stage Clear!', clearSub:'You finished all 3 steps! +60 🪙', nextStage:'Next stage ▶', toMap:'Back to map',
+    backMap:'◀ Map', mapHint:"Tap the glowing block to start today's quest!",
+    start:'Start', finish:'Finish',
+    finishCheer:'🏆 Finish! You completed the 14-day obby!',
+    finishLock:'Clear all 14 blocks to open the finish! ({n}/14)',
+    lv:'Lv.', noTts:"Couldn't load the sound. Please try again in a moment!"
+  }
+};
+
+var DAYS = [
+/* ───────── Day 1 · 우주 로켓 ───────── */
+{
+  n:1, e:'🚀', c:'#FF6B6B', d:'#C94242', who:'nanny',
+  news:{
+    headline:{ko:'로켓이 우주로 날아가요!', id:'Roket terbang ke luar angkasa!', en:'Rockets fly into space!'},
+    body:{
+      ko:['누리호 로켓이 하늘 높이 쏘아 올려졌어요.','로켓은 무거운 인공위성을 우주까지 옮겨 줘요.','불을 세게 뿜으며 점점 더 빨라진답니다.'],
+      id:['Roket Nuri meluncur tinggi ke langit.','Roket membawa satelit berat ke luar angkasa.','Roket menyemburkan api dan makin lama makin cepat.'],
+      en:['The Nuri rocket blasted high into the sky.','It carries heavy satellites all the way to space.','It blasts out fire and goes faster and faster.']
+    }
+  },
+  quiz:{ q:{ko:'로켓은 무엇을 뿜으며 날아갈까?', id:'Roket terbang dengan menyemburkan apa?', en:'What does a rocket blast out to fly?'},
+    opts:[{e:'🔥', t:{ko:'불', id:'Api', en:'Fire'}}, {e:'💧', t:{ko:'물', id:'Air', en:'Water'}}, {e:'🌨️', t:{ko:'눈', id:'Salju', en:'Snow'}}], ans:0 },
+  act:{ e:'🚀',
+    title:{ko:'색종이 로켓 접기', id:'Melipat roket dari kertas warna', en:'Fold a paper rocket'},
+    supplies:{ko:'색종이, 풀, 스티커, 빨대', id:'Kertas warna, lem, stiker, sedotan', en:'Colored paper, glue, stickers, a straw'},
+    steps:{
+      ko:['색종이를 네모 반듯하게 놓아요.','위쪽 두 모서리를 가운데로 접어요.','양옆을 접어 날개를 만들어요.','스티커로 둥근 창문을 붙여요.','빨대로 불어 로켓을 날려요!'],
+      id:['Letakkan kertas warna dengan rapi.','Lipat dua ujung atas ke tengah.','Lipat kedua sisi untuk membuat sayap.','Tempel stiker bulat sebagai jendela.','Tiup dengan sedotan, roket pun terbang!'],
+      en:['Lay your paper flat and straight.','Fold the top two corners to the middle.','Fold the sides to make wings.','Stick a round sticker on as a window.','Blow through a straw and fly your rocket!']
+    },
+    tip:{ko:'접은 선을 손톱으로 꾹 누르면 더 잘 접혀요.', id:'Tekan lipatan dengan kuku supaya rapi.', en:'Press each fold with your fingernail to make it crisp.'}
+  }
+},
+/* ───────── Day 2 · 개구리 ───────── */
+{
+  n:2, e:'🐸', c:'#45D483', d:'#1E9E57', who:'nanny',
+  news:{
+    headline:{ko:'개구리가 겨울잠에서 깼어요!', id:'Katak bangun dari tidur musim dinginnya!', en:'Frogs wake up from their winter sleep!'},
+    body:{
+      ko:['개구리는 추운 겨울 동안 진흙 속에서 잠을 자요.','따뜻한 봄이 오면 밖으로 나와 개굴개굴 노래해요.','개구리는 물속과 땅에서 모두 살 수 있어요.'],
+      id:['Saat musim dingin, katak tidur di dalam lumpur.','Saat musim semi hangat, katak keluar dan bernyanyi: koak koak!','Katak bisa hidup di air dan juga di darat.'],
+      en:['Frogs sleep in the mud all through cold winter.','When warm spring comes, they hop out and sing ribbit ribbit!','Frogs can live in water and on land.']
+    }
+  },
+  quiz:{ q:{ko:'개구리는 겨울에 무엇을 할까?', id:'Apa yang dilakukan katak saat musim dingin?', en:'What do frogs do in winter?'},
+    opts:[{e:'😴', t:{ko:'겨울잠 자기', id:'Tidur panjang', en:'Long sleep'}}, {e:'⛄', t:{ko:'눈사람 만들기', id:'Buat boneka salju', en:'Build a snowman'}}, {e:'🚌', t:{ko:'버스 타기', id:'Naik bus', en:'Ride a bus'}}], ans:0 },
+  act:{ e:'🐸',
+    title:{ko:'폴짝폴짝 종이 개구리 접기', id:'Melipat katak kertas yang bisa melompat', en:'Fold a jumping paper frog'},
+    supplies:{ko:'색종이, 검은 펜', id:'Kertas warna, pulpen hitam', en:'Colored paper, black pen'},
+    steps:{
+      ko:['색종이를 반으로 접어요.','위쪽 두 모서리를 가운데로 접어요.','양옆을 안쪽으로 접어요.','아래쪽을 위로 두 번 접어요.','손가락으로 꾹 눌렀다 놓으면 폴짝!'],
+      id:['Lipat kertas menjadi dua.','Lipat dua ujung atas ke tengah.','Lipat kedua sisi ke dalam.','Lipat bagian bawah ke atas dua kali.','Tekan lalu lepaskan, katak pun melompat!'],
+      en:['Fold the paper in half.','Fold the top two corners to the middle.','Fold both sides inward.','Fold the bottom up twice.','Press and let go, and it jumps!']
+    },
+    tip:{ko:'개구리에게 눈과 입을 그려 주면 더 귀여워요.', id:'Gambar mata dan mulut supaya kataknya makin lucu.', en:'Draw eyes and a mouth to make your frog cute.'}
+  }
+},
+/* ───────── Day 3 · 전기 비행기 ───────── */
+{
+  n:3, e:'✈️', c:'#4FB6FF', d:'#1C7BD1', who:'nanny',
+  news:{
+    headline:{ko:'전기 비행기가 하늘을 날아요!', id:'Pesawat listrik terbang di langit!', en:'Electric planes fly in the sky!'},
+    body:{
+      ko:['새로운 비행기가 연료 대신 전기로 날아요.','소리도 연기도 적어서 하늘이 더 깨끗해요.','지금은 가까운 곳부터 차근차근 날고 있답니다.'],
+      id:['Ada pesawat baru yang terbang dengan listrik, bukan bahan bakar.','Suaranya pelan dan asapnya sedikit, jadi langit lebih bersih.','Sekarang pesawat listrik terbang untuk jarak dekat dulu.'],
+      en:['New planes can fly on electricity instead of fuel.','They are quieter and make less smoke, so the sky stays cleaner.','For now, they fly short trips first.']
+    }
+  },
+  quiz:{ q:{ko:'전기 비행기는 무엇으로 날아갈까?', id:'Pesawat listrik terbang memakai apa?', en:'What do electric planes fly on?'},
+    opts:[{e:'🔌', t:{ko:'전기', id:'Listrik', en:'Electricity'}}, {e:'🍞', t:{ko:'빵', id:'Roti', en:'Bread'}}, {e:'🎨', t:{ko:'물감', id:'Cat', en:'Paint'}}], ans:0 },
+  act:{ e:'✈️',
+    title:{ko:'종이비행기 접기', id:'Melipat pesawat kertas', en:'Fold a paper airplane'},
+    supplies:{ko:'종이 한 장', id:'Satu lembar kertas', en:'One sheet of paper'},
+    steps:{
+      ko:['종이를 반으로 접었다가 펴요.','위 두 모서리를 가운데 선에 맞춰 접어요.','다시 양옆을 가운데로 접어요.','반으로 접고 날개를 양쪽으로 접어요.','하나, 둘, 셋! 하고 날려요.'],
+      id:['Lipat kertas menjadi dua, lalu buka lagi.','Lipat dua ujung atas ke garis tengah.','Lipat lagi kedua sisi ke tengah.','Lipat jadi dua, lalu lipat sayapnya.','Satu, dua, tiga! Terbangkan!'],
+      en:['Fold the paper in half, then open it.','Fold the top two corners to the middle line.','Fold both sides to the middle again.','Fold in half, then fold the wings down.','One, two, three! Fly it!']
+    },
+    tip:{ko:'바람이 부는 낮에 밖에서 날리면 더 멀리 날아가요.', id:'Terbangkan di siang yang berangin supaya makin jauh.', en:'Fly it outside on a windy day to see it go far.'}
+  }
+},
+/* ───────── Day 4 · 세계 음식 피자 (엄마랑) ───────── */
+{
+  n:4, e:'🍕', c:'#FF9A3D', d:'#C96712', who:'mom',
+  news:{
+    headline:{ko:'세계 어린이가 좋아하는 음식은 피자!', id:'Pizza jadi makanan favorit anak-anak dunia!', en:'Pizza is a top favorite food for kids around the world!'},
+    body:{
+      ko:['피자는 이탈리아에서 시작된 음식이에요.','동그란 반죽 위에 토마토 소스와 치즈를 올려 구워요.','요즘은 하트 모양, 별 모양 피자도 있어요.'],
+      id:['Pizza berasal dari Italia.','Di atas adonan bundar kita taruh saus tomat dan keju, lalu dipanggang.','Sekarang ada juga pizza berbentuk hati dan bintang.'],
+      en:['Pizza first started in Italy.','People put tomato sauce and cheese on round dough and bake it.','Now there are heart-shaped and star-shaped pizzas too.']
+    }
+  },
+  quiz:{ q:{ko:'피자 위에 올라가는 하얀 재료는?', id:'Bahan putih apa yang ada di atas pizza?', en:'What white topping goes on a pizza?'},
+    opts:[{e:'🧀', t:{ko:'치즈', id:'Keju', en:'Cheese'}}, {e:'🍚', t:{ko:'밥', id:'Nasi', en:'Rice'}}, {e:'🍎', t:{ko:'사과', id:'Apel', en:'Apple'}}], ans:0 },
+  act:{ e:'🍕',
+    title:{ko:'식빵 미니 피자 꾸미기', id:'Membuat mini pizza dari roti tawar', en:'Make a mini bread pizza'},
+    supplies:{ko:'식빵, 토마토 소스, 모차렐라 치즈, 옥수수, 파프리카', id:'Roti tawar, saus tomat, keju mozzarella, jagung, paprika', en:'Sliced bread, tomato sauce, mozzarella cheese, corn, bell pepper'},
+    steps:{
+      ko:['손을 깨끗이 씻어요.','식빵에 토마토 소스를 얇게 발라요.','치즈와 옥수수로 웃는 얼굴을 만들어요.','엄마가 오븐이나 프라이팬에 넣어 구워요.','치즈가 녹으면 조심조심 꺼내서 냠냠!'],
+      id:['Cuci tangan sampai bersih.','Oleskan saus tomat tipis-tipis di roti.','Buat wajah tersenyum dari keju dan jagung.','Ibu memanggangnya di oven atau teflon.','Saat keju meleleh, hati-hati angkat lalu makan!'],
+      en:['Wash your hands well.','Spread a little tomato sauce on the bread.','Make a smiley face with cheese and corn.','Mom bakes it in the oven or a pan.','When the cheese melts, carefully take it out and yum!']
+    },
+    tip:{ko:'뜨거워요! 오븐에서 꺼내는 건 꼭 엄마가 해요.', id:'Panas! Angkat dari oven hanya bersama Ibu.', en:"It's hot! Only Mom takes it out of the oven."}
+  }
+},
+/* ───────── Day 5 · 오랑우탄 ───────── */
+{
+  n:5, e:'🐒', c:'#A57BFF', d:'#6E44D6', who:'nanny',
+  news:{
+    headline:{ko:'오랑우탄 아기가 나뭇잎 우산을 써요!', id:'Bayi orangutan memakai payung daun!', en:'Baby orangutans use leaf umbrellas!'},
+    body:{
+      ko:['인도네시아 숲에서 오랑우탄이 커다란 나뭇잎을 머리에 올렸어요.','오랑우탄은 비가 오면 나뭇잎으로 우산을 만들어요.','아기 오랑우탄은 엄마와 7년이나 꼭 붙어 지내요.'],
+      id:['Di hutan Indonesia, seekor orangutan menaruh daun besar di kepalanya.','Saat hujan, orangutan memakai daun sebagai payung.','Bayi orangutan tinggal dekat ibunya sampai tujuh tahun.'],
+      en:['In the forests of Indonesia, an orangutan put a big leaf on its head.','Orangutans use leaves as umbrellas when it rains.','A baby orangutan stays close to its mom for about seven years.']
+    }
+  },
+  quiz:{ q:{ko:'오랑우탄은 비가 오면 무엇으로 우산을 만들어요?', id:'Apa yang dipakai orangutan sebagai payung saat hujan?', en:'What does an orangutan use as an umbrella in the rain?'},
+    opts:[{e:'🍃', t:{ko:'나뭇잎', id:'Daun', en:'A leaf'}}, {e:'☂️', t:{ko:'천 우산', id:'Payung kain', en:'Cloth umbrella'}}, {e:'📰', t:{ko:'신문지', id:'Koran', en:'Newspaper'}}], ans:0 },
+  act:{ e:'🍃',
+    title:{ko:'나뭇잎 우산 꾸미기', id:'Menghias payung daun', en:'Decorate a leaf umbrella'},
+    supplies:{ko:'떨어진 나뭇잎, 종이, 풀, 크레파스', id:'Daun-daun yang jatuh, kertas, lem, krayon', en:'Fallen leaves, paper, glue, crayons'},
+    steps:{
+      ko:['밖에 떨어진 나뭇잎을 주워요.','종이에 커다란 우산을 그려요.','나뭇잎에 풀을 발라 우산에 붙여요.','우산을 머리 위에 얹어 봐요.','내니와 함께 오랑우탄 비 오는 날 놀이!'],
+      id:['Cari daun yang sudah jatuh di tanah.','Gambar payung besar di kertas.','Oleskan lem di daun lalu tempel ke payung.','Coba taruh payung di atas kepala seperti orangutan.','Main hujan-hujanan bersama Nanny!'],
+      en:['Collect leaves that have fallen on the ground.','Draw a big umbrella on paper.','Glue the leaves onto the umbrella.','Try balancing it on your head like an orangutan.','Play rainy-day orangutan with Nanny!']
+    },
+    tip:{ko:'떨어진 잎만 주워요. 나무에 달린 잎은 따지 않아요.', id:'Ambil daun yang sudah jatuh saja, jangan memetik di pohon.', en:'Only pick up fallen leaves, never pull them off trees.'}
+  }
+},
+/* ───────── Day 6 · AI 로봇 ───────── */
+{
+  n:6, e:'🤖', c:'#FF7FBF', d:'#C9498A', who:'nanny',
+  news:{
+    headline:{ko:'로봇이 그림도 그리고 글도 써요!', id:'Robot bisa menggambar dan menulis!', en:'Robots can draw pictures and write!'},
+    body:{
+      ko:['요즘 로봇은 사람 말을 듣고 그림을 그려요.','“우주복 입은 강아지” 하고 말하면 금방 그려 줘요.','로봇은 사람이 가르쳐 준 것으로 배운답니다.'],
+      id:['Sekarang robot mendengar perintah manusia lalu menggambar.','Kalau kita bilang “anjing pakai baju antariksa”, robot cepat menggambarnya.','Robot belajar dari yang diajarkan manusia.'],
+      en:['These days, robots listen to people and draw pictures.','Say “a puppy in a space suit” and it draws it right away.','Robots learn from what people teach them.']
+    }
+  },
+  quiz:{ q:{ko:'로봇은 어떻게 배울까?', id:'Bagaimana robot bisa belajar?', en:'How does a robot learn?'},
+    opts:[{e:'👩‍🏫', t:{ko:'사람이 가르쳐요', id:'Diajari manusia', en:'People teach it'}}, {e:'🍭', t:{ko:'사탕을 먹어요', id:'Makan permen', en:'It eats candy'}}, {e:'🌙', t:{ko:'밤에만 배워요', id:'Belajar malam', en:'Learns at night'}}], ans:0 },
+  act:{ e:'🎨',
+    title:{ko:'나만의 로봇 그림 그리기', id:'Menggambar robot buatanku', en:'Draw your own robot'},
+    supplies:{ko:'종이, 크레파스', id:'Kertas, krayon', en:'Paper, crayons'},
+    steps:{
+      ko:['로봇 머리를 상상해요. 동그라미? 네모?','네모 상자로 얼굴을 그려요.','눈, 입, 버튼을 그리고 색칠해요.','로봇 이름을 지어 불러 줘요.','완성한 그림을 벽에 붙여요.'],
+      id:['Bayangkan kepala robotmu. Bulat atau kotak?','Gambar wajah robot dari kotak.','Gambar mata, mulut, tombol, lalu warnai.','Beri nama robotmu dan panggil namanya.','Tempel gambarmu di dinding.'],
+      en:["Imagine your robot's head. Round or square?",'Draw a boxy face.','Add eyes, a mouth and buttons, then color it.','Give your robot a name and call it.','Hang your picture on the wall.']
+    },
+    tip:{ko:'로봇이 어떤 일을 해 주면 좋을지도 말해 보세요.', id:'Ceritakan juga apa yang mau kamu minta robot lakukan.', en:'Tell Nanny what job your robot would do for you.'}
+  }
+},
+/* ───────── Day 7 · 동전과 저금 (엄마랑) ───────── */
+{
+  n:7, e:'🪙', c:'#FFD84A', d:'#C29A1A', who:'mom',
+  news:{
+    headline:{ko:'동전 속 얼굴은 누구일까?', id:'Wajah siapa yang ada di koin?', en:'Whose face is on a coin?'},
+    body:{
+      ko:['한국 동전에는 위대한 인물의 얼굴이 새겨져 있어요.','100원에는 이순신 장군, 500원에는 학이 있어요.','동전을 하나씩 모으면 나중에 큰돈이 된답니다.'],
+      id:['Koin Korea memuat wajah orang-orang hebat.','Koin 100 won ada Laksamana Yi Sun-sin, koin 500 won ada burung bangau.','Kalau kita menabung koin sedikit-sedikit, lama-lama jadi banyak!'],
+      en:['Korean coins have faces of great people on them.','The 100 won coin has Admiral Yi Sun-sin, and the 500 won coin has a crane.','Save coins a little at a time and they grow into real money!']
+    }
+  },
+  quiz:{ q:{ko:'동전을 하나씩 모으면 어떻게 될까?', id:'Kalau koin dikumpulkan sedikit-sedikit, apa yang terjadi?', en:'What happens when you save coins bit by bit?'},
+    opts:[{e:'💰', t:{ko:'큰돈이 돼요', id:'Jadi banyak uang', en:'Become big money'}}, {e:'🫧', t:{ko:'사라져요', id:'Hilang', en:'Vanish'}}, {e:'🌪️', t:{ko:'날아가요', id:'Terbang', en:'Fly away'}}], ans:0 },
+  act:{ e:'🏦',
+    title:{ko:'우유팩 저금통 만들기', id:'Membuat celengan dari kotak susu', en:'Make a milk-carton piggy bank'},
+    supplies:{ko:'깨끗한 우유팩, 색종이, 테이프, 스티커, 가위', id:'Kotak susu bersih, kertas warna, selotip, stiker, gunting', en:'A clean milk carton, colored paper, tape, stickers, scissors'},
+    steps:{
+      ko:['우유팩을 씻어서 하루 동안 말려요.','엄마가 동전 넣는 구멍을 뚫어요.','색종이로 우유팩을 예쁘게 싸요.','스티커로 이름표를 만들어 붙여요.','동전을 하나 넣고 짤랑! 소리를 들어요.'],
+      id:['Cuci kotak susu lalu keringkan sehari.','Ibu membuat lubang untuk koin.','Bungkus kotak susu dengan kertas warna.','Buat nama lucu dari stiker lalu tempel.','Masukkan satu koin, dengarkan bunyi ting!'],
+      en:['Wash the carton and let it dry for a day.','Mom cuts a slot for the coins.','Wrap the carton in colored paper.','Make a name tag with stickers.','Drop in a coin and listen to it clink!']
+    },
+    tip:{ko:'가위질과 구멍 뚫기는 꼭 엄마랑 함께 해요.', id:'Pakai gunting dan buat lubang bersama Ibu.', en:'Use scissors and cut the slot together with Mom.'}
+  }
+},
+/* ───────── Day 8 · 코모도 드래곤 ───────── */
+{
+  n:8, e:'🦎', c:'#3ED6C4', d:'#149C8C', who:'nanny',
+  news:{
+    headline:{ko:'세상에서 제일 큰 도마뱀은 인도네시아에 있어요!', id:'Kadal terbesar di dunia hidup di Indonesia!', en:'The biggest lizard in the world lives in Indonesia!'},
+    body:{
+      ko:['코모도 드래곤은 3미터까지 자라요.','혀를 길게 내밀어 공기 속 냄새를 맡아요.','인도네시아 코모도 섬에서만 살고, 나라에서 꼭 지켜 줘요.'],
+      id:['Komodo bisa tumbuh sampai 3 meter panjangnya.','Komodo menjulurkan lidah panjang untuk mencium bau di udara.','Komodo hanya hidup di Pulau Komodo, Indonesia, dan dilindungi.'],
+      en:['A Komodo dragon can grow up to 3 meters long.','It sticks out a long tongue to smell the air.','Komodo dragons live only on Komodo Island in Indonesia and are protected.']
+    }
+  },
+  quiz:{ q:{ko:'코모도 드래곤은 무엇으로 냄새를 맡아요?', id:'Komodo mencium bau dengan apa?', en:'How does a Komodo dragon smell?'},
+    opts:[{e:'👅', t:{ko:'혀', id:'Lidah', en:'Tongue'}}, {e:'👂', t:{ko:'귀', id:'Telinga', en:'Ears'}}, {e:'🦶', t:{ko:'발', id:'Kaki', en:'Feet'}}], ans:0 },
+  act:{ e:'🎳',
+    title:{ko:'물병 볼링', id:'Bowling botol', en:'Bottle bowling'},
+    supplies:{ko:'빈 물병 6개, 물, 종이, 테이프, 공', id:'6 botol kosong, air, kertas, selotip, bola', en:'6 empty bottles, water, paper, tape, a ball'},
+    steps:{
+      ko:['빈 물병에 물을 조금씩 넣어요.','종이에 도마뱀 얼굴을 그려 병에 붙여요.','바닥에 병을 세모로 세워요.','공을 굴려 병을 쓰러뜨려요.','내니와 번갈아 던지고 점수를 세요!'],
+      id:['Isi tiap botol dengan sedikit air.','Gambar wajah komodo di kertas lalu tempel ke botol.','Dirikan botol membentuk segitiga.','Gulirkan bola untuk menjatuhkan botol.','Main bergantian dengan Nanny dan hitung skornya!'],
+      en:['Put a little water in each bottle.','Draw Komodo faces on paper and tape them on.','Stand the bottles in a triangle.','Roll the ball to knock the bottles down.','Take turns with Nanny and count your score!']
+    },
+    tip:{ko:'병이 미끄러우니 던진 뒤에는 발밑을 정리해요.', id:'Botol bisa licin, rapikan lantai setelah bermain.', en:'Bottles can be slippery, so tidy up after throwing.'}
+  }
+},
+/* ───────── Day 9 · 김밥 (내니랑) ───────── */
+{
+  n:9, e:'🍙', c:'#FF8A5B', d:'#C4552A', who:'nanny',
+  news:{
+    headline:{ko:'한국 김밥이 세계 어린이들에게 인기예요!', id:'Gimbap Korea disukai anak-anak dunia!', en:'Korean gimbap is a hit with kids around the world!'},
+    body:{
+      ko:['한국 김밥이 외국 친구들에게도 아주 인기가 많아요.','밥, 계란, 채소를 김으로 둥글게 말아요.','한입 크기로 잘라서 먹기 편해요.'],
+      id:['Gimbap dari Korea juga sangat disukai teman-teman di luar negeri.','Nasi, telur, dan sayur digulung bulat dengan rumput laut.','Dipotong sebesar satu suapan, jadi mudah dimakan.'],
+      en:['Gimbap from Korea is loved by friends in other countries too.','Rice, egg and vegetables are rolled up in seaweed.','It is cut into bite sizes, so it is easy to eat.']
+    }
+  },
+  quiz:{ q:{ko:'김밥을 무엇으로 둥글게 말까요?', id:'Gimbap digulung dengan apa?', en:'What do you roll gimbap in?'},
+    opts:[{e:'🟩', t:{ko:'구운 김', id:'Rumput laut', en:'Dried seaweed'}}, {e:'🧦', t:{ko:'양말', id:'Kaus kaki', en:'A sock'}}, {e:'📄', t:{ko:'신문지', id:'Koran', en:'A newspaper'}}], ans:0 },
+  act:{ e:'🍙',
+    title:{ko:'참치 계란 김밥 말기', id:'Membuat gimbap tuna telur', en:'Make tuna and egg gimbap'},
+    supplies:{ko:'밥, 구운 김, 참치, 계란, 참기름 조금', id:'Nasi, rumput laut kering, tuna, telur, sedikit minyak wijen', en:'Rice, dried seaweed, tuna, egg, a little sesame oil'},
+    steps:{
+      ko:['내니와 손을 깨끗이 씻어요.','밥에 계란을 부숴 넣고 참기름을 조금 넣어요.','참치의 기름을 빼고 밥 위에 올려요.','김 위에 밥을 얇게 펴고 둥글게 말아요.','한입 크기로 잘라 접시에 담고 냠냠!'],
+      id:['Cuci tangan bersama Nanny sampai bersih.','Campur telur yang sudah dihancurkan ke nasi, tambah sedikit minyak wijen.','Tiriskan tuna lalu taruh di atas nasi.','Ratakan nasi di atas rumput laut lalu gulung bulat.','Potong sebesar suapan, taruh di piring, dan makan!'],
+      en:['Wash your hands well with Nanny.','Mix mashed egg into rice and add a little sesame oil.','Drain the tuna and put it on the rice.','Spread rice on seaweed and roll it into a circle.','Cut bite-size pieces, put them on a plate and enjoy!']
+    },
+    tip:{ko:'김치와 생선은 넣지 않아요. 솔아가 좋아하는 재료만 넣어요.', id:'Tanpa kimchi dan tanpa ikan. Pakai hanya bahan yang disukai Sola.', en:'No kimchi and no fish. Use only toppings Sola likes.'}
+  }
+},
+/* ───────── Day 10 · 친환경 지구 ───────── */
+{
+  n:10, e:'♻️', c:'#7ED957', d:'#3F9E1C', who:'nanny',
+  news:{
+    headline:{ko:'지구가 아파요, 우리가 도와줄까요?', id:'Bumi sedang sakit, mau kita bantu?', en:'Earth is feeling sick. Can we help?'},
+    body:{
+      ko:['지구가 점점 더워지고 비가 세게 오고 있어요.','안 쓰는 불을 끄고 쓰레기를 줄이면 지구가 덜 아파해요.','작은 약속 하나부터 오늘 시작해요.'],
+      id:['Bumi makin panas dan hujan makin deras.','Matikan lampu yang tidak dipakai dan kurangi sampah, bumi jadi lebih sehat.','Mulai hari ini dari satu janji kecil.'],
+      en:["Earth is getting hotter, and rain is getting stronger.","Turn off lights we don't use and make less trash, and Earth will feel better.",'Start today with one small promise.']
+    }
+  },
+  quiz:{ q:{ko:'지구를 돕는 행동은 무엇일까요?', id:'Mana yang membantu bumi?', en:'Which one helps Earth?'},
+    opts:[{e:'💡', t:{ko:'불 끄기', id:'Matikan lampu', en:'Turn off lights'}}, {e:'🚰', t:{ko:'물 틀어 놓기', id:'Air mengalir terus', en:'Leave water on'}}, {e:'🗑️', t:{ko:'길에 버리기', id:'Buang di jalan', en:'Trash on the street'}}], ans:0 },
+  act:{ e:'🏀',
+    title:{ko:'분리수거 농구 놀이', id:'Basket pemilahan sampah', en:'Recycling basketball'},
+    supplies:{ko:'빈 종이컵, 우유팩, 플라스틱 용기, 상자 3개, 색종이', id:'Gelas kertas bekas, kotak susu, wadah plastik, 3 kardus, kertas warna', en:'Used paper cups, milk cartons, plastic tubs, 3 boxes, colored paper'},
+    steps:{
+      ko:['상자 3개에 종이, 플라스틱, 캔 이름표를 붙여요.','집에 있는 빈 물건들을 모아요.','내니가 “슛!” 하면 알맞은 상자에 던져 넣어요.','맞히면 1점! 내니와 번갈아 해요.','10점을 모으면 꼭 안아 줘요!'],
+      id:['Tempel label KERTAS, PLASTIK, KALENG di tiga kardus.','Kumpulkan barang bekas di rumah.','Saat Nanny bilang “Tembak!”, masukkan ke kardus yang benar.','Benar dapat 1 poin! Bergantian dengan Nanny.','Kumpulkan 10 poin, lalu peluk Nanny!'],
+      en:['Put PAPER, PLASTIC, CAN labels on three boxes.','Collect used items from around the house.','When Nanny says “Shoot!”, toss it into the right box.','Right box scores 1 point! Take turns with Nanny.','Get 10 points and get a big hug!']
+    },
+    tip:{ko:'상자에 이름표가 잘 보이게 크게 써 붙여요.', id:'Tulis label besar-besar supaya mudah dilihat.', en:'Write the labels big and bright so they are easy to see.'}
+  }
+},
+/* ───────── Day 11 · 화산 (엄마랑) ───────── */
+{
+  n:11, e:'🌋', c:'#FF5C8A', d:'#C42A5A', who:'mom',
+  news:{
+    headline:{ko:'물속에도 화산이 있어요!', id:'Ada gunung berapi di dalam laut!', en:'There are volcanoes under the sea!'},
+    body:{
+      ko:['미국 하와이에는 바다 밑에서 터지는 화산이 있어요.','화산은 땅속 뜨거운 용암이 밖으로 나오는 곳이에요.','용암은 아주 뜨거워서 불처럼 빨갛게 빛나요.'],
+      id:['Di Hawaii, Amerika, ada gunung berapi yang meletus di dasar laut.','Gunung berapi adalah tempat lava panas keluar dari dalam bumi.','Lava sangat panas dan menyala merah seperti api.'],
+      en:['In Hawaii, USA, a volcano erupts on the ocean floor.','A volcano is where hot lava comes out of the ground.','Lava is so hot that it glows red like fire.']
+    }
+  },
+  quiz:{ q:{ko:'화산에서 흘러나오는 뜨거운 것은?', id:'Apa yang panas dan keluar dari gunung berapi?', en:'What hot thing flows out of a volcano?'},
+    opts:[{e:'🌋', t:{ko:'용암', id:'Lava', en:'Lava'}}, {e:'🍦', t:{ko:'아이스크림', id:'Es krim', en:'Ice cream'}}, {e:'🧊', t:{ko:'얼음', id:'Es batu', en:'Ice'}}], ans:0 },
+  act:{ e:'🧪',
+    title:{ko:'식초와 베이킹소다 미니 화산', id:'Gunung berapi mini dari cuka dan soda kue', en:'A mini volcano with vinegar and baking soda'},
+    supplies:{ko:'작은 컵, 베이킹소다 2숟갈, 식초, 빨간 물감, 쟁반', id:'Gelas kecil, 2 sendok soda kue, cuka, pewarna merah, nampan', en:'A small cup, 2 spoons of baking soda, vinegar, red food coloring, a tray'},
+    steps:{
+      ko:['컵을 쟁반 가운데에 놓아요.','컵에 베이킹소다를 넣어요.','빨간 물감을 푼 물을 조금 넣어요.','엄마와 함께 식초를 부으면 보글보글!','거품이 올라오는 모습을 보며 화산 놀이를 해요.'],
+      id:['Letakkan gelas di tengah nampan.','Masukkan soda kue ke dalam gelas.','Tambahkan sedikit air yang diberi pewarna merah.','Bersama Ibu tuangkan cuka, lalu buuuk berbusa!','Lihat gelembungnya naik, itulah letusan gunung berapi!'],
+      en:['Put the cup in the middle of the tray.','Put baking soda into the cup.','Add a little water mixed with red coloring.','Pour in vinegar with Mom and fizzzz!','Watch the foam rise and play volcano!']
+    },
+    tip:{ko:'식초는 엄마가 조금씩 넣어요. 거품을 절대 먹지 않아요.', id:'Ibu menuang cuka sedikit-sedikit. Jangan pernah makan busanya.', en:'Mom pours the vinegar a little at a time. Never eat the foam.'}
+  }
+},
+/* ───────── Day 12 · 깊은 바다 물고기 ───────── */
+{
+  n:12, e:'🐟', c:'#52B8E8', d:'#1F7FB0', who:'nanny',
+  news:{
+    headline:{ko:'깜깜한 바다 속에서 빛나는 물고기!', id:'Ikan bersinar di laut yang gelap!', en:'Fish that glow in the dark sea!'},
+    body:{
+      ko:['깊은 바다에는 해가 닿지 않아서 아주 깜깜해요.','그곳 물고기들은 몸에서 스스로 빛을 내요.','빛으로 친구를 부르고 먹잇감을 찾는답니다.'],
+      id:['Di laut dalam, sinar matahari tidak sampai, jadi sangat gelap.','Ikan di sana bisa mengeluarkan cahaya sendiri dari tubuhnya.','Cahaya itu dipakai untuk memanggil teman dan mencari makan.'],
+      en:['In the deep sea, sunlight cannot reach, so it is very dark.','The fish down there make their own light.','They use the light to call friends and find food.']
+    }
+  },
+  quiz:{ q:{ko:'깊은 바다 물고기는 무엇을 스스로 만들어요?', id:'Apa yang dibuat sendiri oleh ikan laut dalam?', en:'What do deep-sea fish make by themselves?'},
+    opts:[{e:'✨', t:{ko:'빛', id:'Cahaya', en:'Light'}}, {e:'🔦', t:{ko:'손전등', id:'Senter', en:'Flashlight'}}, {e:'🔥', t:{ko:'불', id:'Api', en:'Fire'}}], ans:0 },
+  act:{ e:'🥛',
+    title:{ko:'물컵 속 거꾸로 마술', id:'Sulap terbalik di gelas air', en:'The upside-down water cup trick'},
+    supplies:{ko:'투명한 유리컵, 물, 종이, 크레파스', id:'Gelas kaca bening, air, kertas, krayon', en:'A clear glass cup, water, paper, crayons'},
+    steps:{
+      ko:['종이에 물고기와 화살표를 그려요.','유리컵에 물을 가득 채워요.','그림을 컵 뒤에 대고 앞에서 봐요.','어? 물고기랑 화살표가 반대로 보여요!','내니와 어떤 그림이 뒤집힐지 맞혀요.'],
+      id:['Gambar ikan dan tanda panah di kertas.','Isi gelas kaca dengan air sampai penuh.','Taruh gambar di belakang gelas, lalu lihat dari depan.','Lho, ikannya jadi terbalik!','Tebak bersama Nanny gambar mana yang akan terbalik.'],
+      en:['Draw a fish and an arrow on paper.','Fill the glass cup with water.','Hold the drawing behind the cup and look from the front.','Whoa, the fish and arrow look turned around!','Guess with Nanny which drawings will flip.']
+    },
+    tip:{ko:'컵을 꼭 잡아요. 물이 쏟아지지 않게 해요.', id:'Pegang gelasnya kuat-kuat supaya air tidak tumpah.', en:'Hold the cup tight so the water does not spill.'}
+  }
+},
+/* ───────── Day 13 · 공룡 알 ───────── */
+{
+  n:13, e:'🦕', c:'#FFC53D', d:'#C08C0D', who:'nanny',
+  news:{
+    headline:{ko:'공룡 알 둥지 92개가 발견됐어요!', id:'Ditemukan 92 sarang telur dinosaurus!', en:'92 dinosaur nests have been found!'},
+    body:{
+      ko:['인도에서 공룡 알 둥지 92개가 한꺼번에 발견됐어요.','오래전 공룡 엄마들은 알을 20개씩 낳았어요.','아기 공룡은 알에서 나와 걸어 다니기 시작했어요.'],
+      id:['Di India ditemukan 92 sarang telur dinosaurus sekaligus.','Dulu, ibu dinosaurus bertelur sampai 20 butir dalam satu sarang.','Bayi dinosaurus menetas lalu langsung belajar berjalan.'],
+      en:['In India, 92 dinosaur nests were found all at once.','Long ago, dinosaur moms laid up to 20 eggs in one nest.','Baby dinosaurs hatched and started walking right away.']
+    }
+  },
+  quiz:{ q:{ko:'공룡 아기는 어디서 태어날까요?', id:'Di mana bayi dinosaurus lahir?', en:'Where do baby dinosaurs hatch?'},
+    opts:[{e:'🥚', t:{ko:'알에서', id:'Dari telur', en:'From eggs'}}, {e:'🌊', t:{ko:'바다에서', id:'Di laut', en:'In the sea'}}, {e:'🌳', t:{ko:'나무 위에서', id:'Di atas pohon', en:'In a tree'}}], ans:0 },
+  act:{ e:'🥚',
+    title:{ko:'공룡 알 색깔 보물찾기', id:'Mencari telur dinosaurus warna-warni', en:'Color treasure hunt: dinosaur eggs'},
+    supplies:{ko:'색종이 10장, 검은 펜, 작은 바구니', id:'10 kertas warna, pulpen hitam, keranjang kecil', en:'10 sheets of colored paper, black pen, a small basket'},
+    steps:{
+      ko:['내니가 색종이를 뭉쳐 공룡 알을 만들어요.','집 안 곳곳에 알을 숨겨요.','“보물찾기 시작!” 하면 알을 찾아요.','같은 색 알끼리 모아서 수를 세요.','제일 많은 색 알이 오늘의 보물왕!'],
+      id:['Nanny meremas kertas warna jadi telur dinosaurus.','Sembunyikan telur di dalam rumah.','Saat Nanny bilang “Mulai!”, cari telurnya.','Kelompokkan telur yang warnanya sama lalu hitung.','Warna yang paling banyak jadi raja harta hari ini!'],
+      en:['Nanny crumples the paper into dinosaur eggs.','Hide the eggs around the house.','When Nanny says “Go!”, find the eggs.','Sort eggs by color and count them.','The color with the most eggs is the treasure king!']
+    },
+    tip:{ko:'높은 곳에는 숨기지 않아요. 보이는 곳에 숨겨요.', id:'Jangan sembunyikan di tempat tinggi. Cukup di tempat yang terlihat.', en:'Hide them only where you can see them, not up high.'}
+  }
+},
+/* ───────── Day 14 · 어린이 기자 (엄마랑) ───────── */
+{
+  n:14, e:'📣', c:'#FF7A59', d:'#C44326', who:'mom',
+  news:{
+    headline:{ko:'어린이 기자들이 뉴스를 만들어요!', id:'Anak-anak menjadi wartawan berita!', en:'Kid reporters make the news!'},
+    body:{
+      ko:['세계 곳곳에서 어린이 기자들이 뉴스를 만들어요.','질문하고, 적고, 카메라 앞에서 직접 말해요.','오늘은 솔아가 기자님이 되어 봐요!'],
+      id:['Di banyak negara, anak-anak membuat berita sendiri.','Mereka bertanya, menulis, lalu berbicara di depan kamera.','Hari ini giliran Sola jadi wartawan!'],
+      en:['All around the world, kids are making news.','They ask questions, write things down, and talk in front of a camera.',"Today it is Sola's turn to be the reporter!"]
+    }
+  },
+  quiz:{ q:{ko:'기자님이 제일 먼저 하는 일은?', id:'Apa yang dilakukan wartawan paling dulu?', en:'What does a reporter do first?'},
+    opts:[{e:'❓', t:{ko:'질문하기', id:'Bertanya', en:'Ask questions'}}, {e:'😴', t:{ko:'낮잠 자기', id:'Tidur siang', en:'Take a nap'}}, {e:'🎮', t:{ko:'게임하기', id:'Main game', en:'Play a game'}}], ans:0 },
+  act:{ e:'🎤',
+    title:{ko:'가족 뉴스 아나운서 놀이', id:'Main wartawan berita keluarga', en:'Family news anchor game'},
+    supplies:{ko:'종이, 연필, 장난감 마이크(또는 물병)', id:'Kertas, pensil, mikrofon mainan (atau botol)', en:'Paper, pencil, a toy microphone (or a bottle)'},
+    steps:{
+      ko:['종이를 접어 기자 노트를 만들어요.','엄마, 아빠, 내니에게 물어볼 질문 3개를 정해요.','마이크를 들고 질문하고 대답을 적어요.','“지금은 가족 뉴스 시간입니다!” 하고 읽어요.','가족이 박수 쳐 주면 뉴스 완성!'],
+      id:['Lipat kertas jadi buku catatan wartawan.','Tentukan 3 pertanyaan untuk Ibu, Ayah, dan Nanny.','Pegang mikrofon, bertanya, dan tulis jawabannya.','Bilang “Sekarang waktunya berita keluarga!” lalu bacakan.','Kalau keluarga bertepuk tangan, beritamu selesai!'],
+      en:['Fold paper into a reporter notebook.','Pick 3 questions to ask Mom, Dad and Nanny.','Hold the mic, ask your questions and write the answers.','Say “This is family news time!” and read it out.','When the family claps, your news report is done!']
+    },
+    tip:{ko:'질문은 이렇게: “오늘 제일 즐거운 일이 뭐였어요?”', id:'Contoh pertanyaan: “Apa hal paling menyenangkan hari ini?”', en:'Try a question like: “What was the best part of your day?”'}
+  }
+}
+];
+
+/* Shop items — price total 730 🪙, full 14-day course earns 840 🪙 */
+var SHOP = [
+  {id:'hat_1', slot:'hat', e:'🧢', price:20, name:{ko:'야구 모자', id:'Topi baseball', en:'Baseball cap'}},
+  {id:'hat_2', slot:'hat', e:'👑', price:60, name:{ko:'황금 왕관', id:'Mahkota emas', en:'Golden crown'}},
+  {id:'hat_3', slot:'hat', e:'🎩', price:90, name:{ko:'마술사 모자', id:'Topi pesulap', en:'Magician hat'}},
+  {id:'hat_4', slot:'hat', e:'🎓', price:120, name:{ko:'졸업 모자', id:'Topi wisuda', en:'Graduation cap'}},
+  {id:'glasses_1', slot:'glasses', e:'👓', price:20, name:{ko:'동그란 안경', id:'Kacamata bulat', en:'Round glasses'}},
+  {id:'glasses_2', slot:'glasses', e:'🕶️', price:50, name:{ko:'멋쟁이 선글라스', id:'Kacamata hitam keren', en:'Cool sunglasses'}},
+  {id:'glasses_3', slot:'glasses', e:'🥽', price:80, name:{ko:'우주 고글', id:'Kacamata antariksa', en:'Space goggles'}},
+  {id:'pet_1', slot:'pet', e:'🐶', price:30, name:{ko:'강아지 펫', id:'Anjing kecil', en:'Puppy pet'}},
+  {id:'pet_2', slot:'pet', e:'🐱', price:60, name:{ko:'고양이 펫', id:'Kucing kecil', en:'Kitty pet'}},
+  {id:'pet_3', slot:'pet', e:'🐉', price:110, name:{ko:'아기 드래곤', id:'Dragon kecil', en:'Baby dragon'}},
+  {id:'pet_4', slot:'pet', e:'🤖', price:90, name:{ko:'미니 로봇', id:'Robot mini', en:'Mini robot'}}
+];
+var SLOT_ORDER = ['hat','glasses','pet'];
+
+/* ══════════════════════════════════════════════════════════════
+   Storage: one key per item, never overwritten on load.
+   sola_lang · sola_d{n}_news|quiz|act · sola_shop_{id} ·
+   sola_equip_{slot} · sola_coins_spent
+   ══════════════════════════════════════════════════════════════ */
+var store = {
+  get: function(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set: function(k,v){ try{ localStorage.setItem(k,v); }catch(e){} },
+  del: function(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+function validLang(l){ return LANGS.indexOf(l) >= 0; }
+var savedLang = store.get('sola_lang');
+var state = {
+  lang: validLang(savedLang) ? savedLang : 'ko',
+  view: 'map',
+  day: 1,
+  cleared: 0
+};
+function t(k){ return I18N[state.lang][k]; }
+
+function dayByN(n){ for(var i=0;i<DAYS.length;i++){ if(DAYS[i].n === n) return DAYS[i]; } return DAYS[0]; }
+function isDone(kind,n){ return store.get('sola_d'+n+'_'+kind) === '1'; }
+function markDone(kind,n){ store.set('sola_d'+n+'_'+kind, '1'); }
+function dayCount(n){
+  var c = 0;
+  if(isDone('news',n)) c++;
+  if(isDone('quiz',n)) c++;
+  if(isDone('act',n)) c++;
+  return c;
+}
+function totalQuests(){ var c=0; for(var i=0;i<DAYS.length;i++) c += dayCount(DAYS[i].n); return c; }
+function totalDaysDone(){ var c=0; for(var i=0;i<DAYS.length;i++){ if(dayCount(DAYS[i].n)===3) c++; } return c; }
+function earned(){
+  var c = 0;
+  for(var i=0;i<DAYS.length;i++){
+    var n = DAYS[i].n;
+    if(isDone('news',n)) c += 10;
+    if(isDone('quiz',n)) c += 20;
+    if(isDone('act',n)) c += 30;
+  }
+  return c;
+}
+function spent(){
+  var v = parseInt(store.get('sola_coins_spent') || '0', 10);
+  return isNaN(v) || v < 0 ? 0 : v;
+}
+function coins(){ var c = earned() - spent(); return c < 0 ? 0 : c; }
+function nextDay(){ for(var i=0;i<DAYS.length;i++){ if(dayCount(DAYS[i].n) < 3) return DAYS[i].n; } return 0; }
+function owned(id){ return store.get('sola_shop_'+id) === '1'; }
+function equipped(slot){
+  var v = store.get('sola_equip_'+slot) || '';
+  for(var i=0;i<SHOP.length;i++){ if(SHOP[i].id === v && SHOP[i].slot === slot && owned(v)) return v; }
+  return '';
+}
+function itemById(id){ for(var i=0;i<SHOP.length;i++){ if(SHOP[i].id === id) return SHOP[i]; } return null; }
+
+/* ══════════════════════════════════════════════════════════════
+   News audio — MP3 files in audio/{lang}_d{n}.mp3, played with <audio>
+   (plays on iPhone too, unlike speechSynthesis)
+   ══════════════════════════════════════════════════════════════ */
+var audioEl = null;
+var playingKey = null;
+var playSeq = 0;
+function getAudioEl(){
+  if(!audioEl) audioEl = document.getElementById('news-audio');
+  return audioEl;
+}
+function stopAudio(){
+  playSeq++;
+  var a = getAudioEl();
+  if(a){
+    try{ a.onended = null; a.onerror = null; a.pause(); a.currentTime = 0; }catch(e){}
+  }
+  playingKey = null;
+}
+function toggleNewsAudio(day){
+  var key = state.lang + '-' + day;
+  if(playingKey === key){
+    stopAudio();
+    syncListenButtons();
+    return;
+  }
+  stopAudio();
+  var a = getAudioEl();
+  if(!a){ toast(t('noTts')); syncListenButtons(); return; }
+  var seq = ++playSeq;
+  var url = 'audio/' + state.lang + '_d' + day + '.mp3';
+  playingKey = key;
+  a.onended = function(){
+    if(seq !== playSeq) return;
+    playingKey = null;
+    syncListenButtons();
+  };
+  a.onerror = function(){
+    if(seq !== playSeq) return;
+    playingKey = null;
+    syncListenButtons();
+    toast(t('noTts'));
+  };
+  try{
+    a.src = url;
+    var p = a.play();
+    if(p && typeof p.catch === 'function'){
+      p.catch(function(err){
+        if(seq !== playSeq) return;
+        if(err && err.name === 'AbortError') return;
+        playingKey = null;
+        syncListenButtons();
+        toast(t('noTts'));
+      });
+    }
+  }catch(e){
+    if(seq === playSeq){
+      playingKey = null;
+      toast(t('noTts'));
+    }
+  }
+  syncListenButtons();
+}
+function syncListenButtons(){
+  var btns = document.querySelectorAll('button[data-act="listen"]');
+  for(var i=0;i<btns.length;i++){
+    var b = btns[i];
+    var key = state.lang + '-' + b.getAttribute('data-day');
+    var on = (playingKey === key);
+    b.innerHTML = on ? ('⏹ ' + t('stop')) : ('🔊 ' + t('listen'));
+    if(on) b.classList.add('speaking'); else b.classList.remove('speaking');
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   Toast + bursts
+   ══════════════════════════════════════════════════════════════ */
+var toastTimer = null;
+function toast(msg){
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2300);
+}
+function coinBurst(amount, big){
+  var wrap = document.createElement('div');
+  wrap.className = 'burst';
+  var n = big ? 26 : 12;
+  for(var i=0;i<n;i++){
+    var s = document.createElement('span');
+    s.textContent = (big && i % 3 === 0) ? '🎉' : '🪙';
+    s.style.left = (8 + Math.random()*84) + '%';
+    s.style.animationDelay = (Math.random()*0.25) + 's';
+    s.style.fontSize = (20 + Math.random()*14) + 'px';
+    wrap.appendChild(s);
+  }
+  if(amount > 0){
+    var g = document.createElement('span');
+    g.className = 'gain';
+    g.textContent = '+' + amount + ' 🪙';
+    wrap.appendChild(g);
+  }
+  document.body.appendChild(wrap);
+  setTimeout(function(){ if(wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 1500);
+}
+function sparkleBurst(emoji){
+  var wrap = document.createElement('div');
+  wrap.className = 'burst';
+  for(var i=0;i<10;i++){
+    var s = document.createElement('span');
+    s.textContent = emoji;
+    s.style.left = (16 + Math.random()*68) + '%';
+    s.style.animationDelay = (Math.random()*0.2) + 's';
+    wrap.appendChild(s);
+  }
+  document.body.appendChild(wrap);
+  setTimeout(function(){ if(wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 1500);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   Rendering
+   ══════════════════════════════════════════════════════════════ */
+function avatarHTML(big){
+  var hat = itemById(equipped('hat'));
+  var gl = itemById(equipped('glasses'));
+  var pet = itemById(equipped('pet'));
+  return '<div class="avatar' + (big ? ' big' : '') + '" aria-hidden="true">' +
+    '<div class="av-arm l"></div><div class="av-arm r"></div>' +
+    '<div class="av-leg l"></div><div class="av-leg r"></div>' +
+    '<div class="av-torso"></div>' +
+    '<div class="av-head">' +
+      '<span class="av-eye l"></span><span class="av-eye r"></span><span class="av-mouth"></span>' +
+      (gl ? '<span class="av-glasses">' + gl.e + '</span>' : '') +
+    '</div>' +
+    (hat ? '<div class="av-hat"><span>' + hat.e + '</span></div>' : '') +
+    (pet ? '<span class="av-pet">' + pet.e + '</span>' : '') +
+  '</div>';
+}
+
+function renderHeader(){
+  var q = totalQuests();
+  var lv = 1 + Math.floor(q / 3);
+  var seg = q % 3;
+  var stars = totalDaysDone();
+  var gauge = '';
+  for(var i=0;i<3;i++) gauge += '<i class="' + (i < seg ? 'on' : '') + '"></i>';
+  var defs = [['ko','🇰🇷','한국어'],['id','🇮🇩','Bahasa'],['en','🇺🇸','English']];
+  var langBtns = '';
+  for(var j=0;j<defs.length;j++){
+    var code = defs[j][0];
+    langBtns += '<button class="langbtn" type="button" data-act="lang" data-lang="' + code + '" aria-pressed="' + (state.lang === code ? 'true' : 'false') + '">' + defs[j][1] + ' ' + defs[j][2] + '</button>';
+  }
+  document.getElementById('hud').innerHTML =
+    '<div class="hud-in">' +
+      '<div class="hud-top">' +
+        '<h1>' + t('app') + '</h1>' +
+        '<button class="shopbtn" type="button" data-act="shop">' + t('shopBtn') + '</button>' +
+      '</div>' +
+      '<div class="hud-row">' +
+        '<button class="avatar-btn" type="button" data-act="shop" aria-label="' + t('myAvatar') + '">' + avatarHTML(false) + '</button>' +
+        '<div class="lvl">' +
+          '<div class="lvl-line"><b>' + t('lv') + ' ' + lv + '</b><span class="starpill">⭐ ' + stars + '</span></div>' +
+          '<div class="gauge" role="img" aria-label="' + t('lv') + ' ' + lv + '">' + gauge + '</div>' +
+        '</div>' +
+        '<div class="coinpill" aria-label="coins">🪙 <b>' + coins() + '</b></div>' +
+      '</div>' +
+      '<div class="langrow" role="group">' + langBtns + '</div>' +
+    '</div>';
+}
+
+function renderMap(){
+  var nd = nextDay();
+  var allDone = (nd === 0);
+  var cells = '';
+  for(var i=0;i<DAYS.length;i++){
+    var d = DAYS[i];
+    var cnt = dayCount(d.n);
+    var done = (cnt === 3);
+    var idx = d.n - 1;
+    var row = Math.floor(idx / 3);
+    var pos = idx % 3;
+    var col = (row % 2 === 0) ? pos : (2 - pos);
+    var dots = '';
+    for(var k=0;k<3;k++) dots += '<i class="' + (k < cnt ? 'on' : '') + '"></i>';
+    var who = d.who === 'nanny' ? ('👩‍👧 ' + t('withNanny')) : ('👩 ' + t('withMom'));
+    cells += '<button class="stage' + (done ? ' done' : '') + (d.n === nd ? ' next' : '') + (col === 1 ? ' col1' : '') + '" type="button" data-act="day" data-day="' + d.n + '" style="grid-row:' + (row+1) + ';grid-column:' + (col+1) + ';--c:' + d.c + ';--d:' + d.d + '">' +
+      (done ? '<span class="st-flag">⭐</span>' : '') +
+      (d.n === nd ? '<span class="st-go">▶ ' + t('start') + '</span>' : '') +
+      '<span class="st-day">Day ' + d.n + '</span>' +
+      '<span class="st-emoji">' + d.e + '</span>' +
+      '<span class="st-who">' + who + '</span>' +
+      '<span class="st-dots">' + dots + '</span>' +
+    '</button>';
+  }
+  var fidx = 14, frow = Math.floor(fidx/3), fpos = fidx % 3, fcol = (frow % 2 === 0) ? fpos : (2 - fpos);
+  cells += '<button class="stage finish' + (allDone ? ' all' : '') + (fcol === 1 ? ' col1' : '') + '" type="button" data-act="finish" style="grid-row:' + (frow+1) + ';grid-column:' + (fcol+1) + ';--c:#FFE066;--d:#C79A12">' +
+    '<span class="st-emoji">🏆</span><span class="st-finish">' + t('finish') + '</span></button>';
+  return '<p class="map-hint">' + t('mapHint') + '</p><div class="map">' + cells + '</div>';
+}
+
+function renderDay(n){
+  var d = dayByN(n);
+  var lang = state.lang;
+  var newsDone = isDone('news', n);
+  var quizDone = isDone('quiz', n);
+  var actDone = isDone('act', n);
+  var cur = '';
+  if(!newsDone) cur = 'news';
+  else if(!quizDone) cur = 'quiz';
+  else if(!actDone) cur = 'act';
+
+  var html = '';
+  html += '<div class="daybar">' +
+    '<button class="btn ghost sm" type="button" data-act="map">' + t('backMap') + '</button>' +
+    '<span class="daytag">Day ' + d.n + '</span>' +
+    '<span class="whobadge ' + d.who + '">' + (d.who === 'nanny' ? '👩‍👧 ' + t('withNanny') : '👩 ' + t('withMom')) + '</span>' +
+  '</div>';
+
+  if(state.cleared === n){
+    html += '<div class="clear-banner">' +
+      '<div class="cb-emoji">🎉🏆🎉</div>' +
+      '<div class="cb-title">' + t('clearTitle') + '</div>' +
+      '<div class="cb-sub">' + t('clearSub') + '</div>' +
+      '<div class="cb-btns">' +
+        (n < 14 ? '<button class="btn primary" type="button" data-act="day" data-day="' + (n+1) + '">' + t('nextStage') + '</button>' : '') +
+        '<button class="btn" type="button" data-act="map">' + t('toMap') + '</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  /* ① news */
+  var body = d.news.body[lang];
+  var sents = '';
+  for(var i=0;i<body.length;i++) sents += '<span class="sent">' + body[i] + '</span>';
+  html += '<section class="qcard' + (newsDone ? ' done' : '') + (cur === 'news' ? ' current' : '') + '" style="--c:' + d.c + ';--d:' + d.d + '">' +
+    (cur === 'news' ? '<span class="your-turn">' + t('turn') + '</span>' : '') +
+    '<div class="qhead"><span class="stepchip">' + (newsDone ? '✓' : '1') + '</span><span class="qlabel">' + t('q1') + '</span><span class="reward">+10 🪙</span></div>' +
+    '<div class="news-top">' +
+      '<div class="news-art">' + d.e + '</div>' +
+      '<h2 class="news-head">' + d.news.headline[lang] + '</h2>' +
+    '</div>' +
+    '<div class="news-body">' + sents + '</div>' +
+    '<div class="qbtns">' +
+      '<button class="btn listen" type="button" data-act="listen" data-say="news" data-day="' + d.n + '">🔊 ' + t('listen') + '</button>' +
+      (newsDone
+        ? '<button class="btn is-done" type="button" disabled>✅ ' + t('heardDone') + '</button>'
+        : '<button class="btn primary grow" type="button" data-act="newsdone" data-day="' + d.n + '">' + t('heardBtn') + ' +10 🪙</button>') +
+    '</div>' +
+  '</section>';
+
+  /* ② quiz */
+  var opts = '';
+  for(var q=0;q<d.quiz.opts.length;q++){
+    var o = d.quiz.opts[q];
+    var cls = 'opt';
+    if(quizDone) cls += (q === d.quiz.ans ? ' right' : ' dim');
+    opts += '<button class="' + cls + '" type="button" data-act="pick" data-day="' + d.n + '" data-i="' + q + '"' + (quizDone ? ' disabled' : '') + '>' +
+      '<span class="opt-e">' + o.e + '</span>' +
+      '<span class="opt-t">' + o.t[lang] + '</span>' +
+      (quizDone && q === d.quiz.ans ? '<span class="opt-ok">✓</span>' : '') +
+    '</button>';
+  }
+  html += '<section class="qcard' + (quizDone ? ' done' : '') + (cur === 'quiz' ? ' current' : '') + '" data-q="quiz" style="--c:' + d.c + ';--d:' + d.d + '">' +
+    (cur === 'quiz' ? '<span class="your-turn">' + t('turn') + '</span>' : '') +
+    '<div class="qhead"><span class="stepchip">' + (quizDone ? '✓' : '2') + '</span><span class="qlabel">' + t('q2') + '</span><span class="reward">+20 🪙</span></div>' +
+    '<h3 class="quiz-q">' + d.quiz.q[lang] + '</h3>' +
+    '<div class="opts">' + opts + '</div>' +
+    (quizDone
+      ? '<div class="qmsg ok" id="quizMsg">🎉 ' + t('correctMsg') + '</div>'
+      : '<div class="qmsg" id="quizMsg" aria-live="polite"></div>') +
+  '</section>';
+
+  /* ③ activity mission */
+  var steps = d.act.steps[lang];
+  var stepsHtml = '';
+  for(var s=0;s<steps.length;s++){
+    stepsHtml += '<li><span class="num">' + (s+1) + '</span><span>' + steps[s] + '</span></li>';
+  }
+  html += '<section class="qcard' + (actDone ? ' done' : '') + (cur === 'act' ? ' current' : '') + '" data-q="act" style="--c:' + d.c + ';--d:' + d.d + '">' +
+    (cur === 'act' ? '<span class="your-turn">' + t('turn') + '</span>' : '') +
+    '<div class="qhead"><span class="stepchip">' + (actDone ? '✓' : '3') + '</span><span class="qlabel">' + t('q3') + '</span><span class="reward">+30 🪙</span></div>' +
+    '<div class="who-banner ' + d.who + '">' + (d.who === 'nanny' ? '👩‍👧 ' + t('withNannyLong') : '👩 ' + t('withMomLong')) + '</div>' +
+    '<h3 class="act-title">' + d.act.e + ' ' + d.act.title[lang] + '</h3>' +
+    '<p class="supplies"><b>🧰 ' + t('supplies') + '</b> ' + d.act.supplies[lang] + '</p>' +
+    '<ol class="steps">' + stepsHtml + '</ol>' +
+    '<p class="tip">💡 ' + d.act.tip[lang] + '</p>' +
+    '<div class="qbtns">' +
+      (actDone
+        ? '<button class="btn is-done" type="button" disabled>🎉 ' + t('actDone') + '</button>'
+        : '<button class="btn green grow" type="button" data-act="actdone" data-day="' + d.n + '">' + t('actBtn') + ' +30 🪙</button>') +
+    '</div>' +
+  '</section>';
+
+  return html;
+}
+
+function itemCard(it){
+  var lang = state.lang;
+  var has = owned(it.id);
+  var eq = equipped(it.slot) === it.id;
+  var afford = coins() >= it.price;
+  var btn;
+  if(!has){
+    btn = '<button class="btn primary sm" type="button" data-act="buy" data-id="' + it.id + '"' + (afford ? '' : ' disabled') + '>' + (afford ? t('buy') : t('notEnough')) + '</button>';
+  } else {
+    btn = '<button class="btn ' + (eq ? 'ghost' : 'green') + ' sm" type="button" data-act="equip" data-id="' + it.id + '">' + (eq ? t('unequip') : t('equip')) + '</button>';
+  }
+  return '<div class="item' + (has ? ' owned' : '') + (eq ? ' eq' : '') + '">' +
+    (eq ? '<span class="eq-tag">' + t('wearing') + '</span>' : '') +
+    '<span class="item-emoji">' + it.e + '</span>' +
+    '<span class="item-name">' + it.name[lang] + '</span>' +
+    '<span class="item-price">🪙 ' + it.price + '</span>' +
+    btn +
+  '</div>';
+}
+
+function renderShop(){
+  var html = '';
+  html += '<div class="shop-head">' +
+    '<button class="btn ghost sm" type="button" data-act="map">' + t('backMap') + '</button>' +
+    '<span class="shop-coin">🪙 <b>' + coins() + '</b></span>' +
+  '</div>';
+  html += '<div class="shop-preview">' + avatarHTML(true) +
+    '<div class="sp-txt"><div class="sp-title">' + t('myAvatar') + '</div><div class="sp-sub">' + t('shopHint') + '</div></div>' +
+  '</div>';
+  for(var s=0;s<SLOT_ORDER.length;s++){
+    var slot = SLOT_ORDER[s];
+    var items = '';
+    for(var i=0;i<SHOP.length;i++){ if(SHOP[i].slot === slot) items += itemCard(SHOP[i]); }
+    html += '<h3 class="shopsec">' + t('slot_' + slot) + '</h3><div class="shopgrid">' + items + '</div>';
+  }
+  return html;
+}
+
+function render(){
+  document.documentElement.lang = state.lang;
+  renderHeader();
+  var main = document.getElementById('main');
+  if(state.view === 'day') main.innerHTML = renderDay(state.day);
+  else if(state.view === 'shop') main.innerHTML = renderShop();
+  else main.innerHTML = renderMap();
+  syncListenButtons();
+}
+
+/* ══════════════════════════════════════════════════════════════
+   Actions
+   ══════════════════════════════════════════════════════════════ */
+function setLang(l){
+  if(!validLang(l) || l === state.lang) return;
+  stopAudio();
+  state.lang = l;
+  store.set('sola_lang', l);
+  render();
+}
+function goMap(){ stopAudio(); state.view = 'map'; state.cleared = 0; render(); window.scrollTo(0,0); }
+function goShop(){ stopAudio(); state.view = 'shop'; state.cleared = 0; render(); window.scrollTo(0,0); }
+function goDay(n){
+  stopAudio();
+  state.view = 'day';
+  state.day = n;
+  state.cleared = 0;
+  render();
+  window.scrollTo(0,0);
+}
+function afterChange(n, before, gain){
+  var after = dayCount(n);
+  state.cleared = 0;
+  var justCleared = (after === 3 && before < 3);
+  if(justCleared) state.cleared = n;
+  render();
+  coinBurst(gain, justCleared);
+}
+function onNewsDone(n){
+  if(isDone('news', n)) return;
+  var before = dayCount(n);
+  markDone('news', n);
+  afterChange(n, before, 10);
+}
+function onActDone(n){
+  if(isDone('act', n)) return;
+  var before = dayCount(n);
+  markDone('act', n);
+  afterChange(n, before, 30);
+}
+function onPick(n, i, el){
+  var d = dayByN(n);
+  if(isDone('quiz', n)) return;
+  if(i === d.quiz.ans){
+    var before = dayCount(n);
+    markDone('quiz', n);
+    afterChange(n, before, 20);
+  } else {
+    if(el){
+      el.classList.remove('wrong');
+      void el.offsetWidth;
+      el.classList.add('wrong');
+      setTimeout(function(){ el.classList.remove('wrong'); }, 520);
+    }
+    var m = document.getElementById('quizMsg');
+    if(m){ m.textContent = t('wrongMsg'); m.className = 'qmsg no'; }
+    setTimeout(function(){
+      if(isDone('quiz', n)) return;
+      var mm = document.getElementById('quizMsg');
+      if(mm && mm.className.indexOf('no') >= 0){ mm.textContent = ''; mm.className = 'qmsg'; }
+    }, 2400);
+  }
+}
+function onBuy(id){
+  var it = itemById(id);
+  if(!it || owned(id)) return;
+  if(coins() < it.price){ toast(t('needMore')); return; }
+  store.set('sola_shop_' + id, '1');
+  store.set('sola_coins_spent', String(spent() + it.price));
+  store.set('sola_equip_' + it.slot, id);
+  toast(t('bought'));
+  render();
+  sparkleBurst(it.e);
+}
+function onEquip(id){
+  var it = itemById(id);
+  if(!it || !owned(id)) return;
+  if(equipped(it.slot) === id) store.set('sola_equip_' + it.slot, '');
+  else store.set('sola_equip_' + it.slot, id);
+  render();
+}
+function onFinish(){
+  var done = totalDaysDone();
+  if(done >= 14){
+    coinBurst(0, true);
+    toast(t('finishCheer'));
+  } else {
+    toast(t('finishLock').replace('{n}', String(done)));
+  }
+}
+
+/* ── events (delegated) ── */
+document.addEventListener('click', function(ev){
+  var el = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
+  if(!el) return;
+  var act = el.getAttribute('data-act');
+  if(act === 'lang') setLang(el.getAttribute('data-lang'));
+  else if(act === 'shop') goShop();
+  else if(act === 'map') goMap();
+  else if(act === 'day') goDay(parseInt(el.getAttribute('data-day'), 10));
+  else if(act === 'finish') onFinish();
+  else if(act === 'listen'){
+    toggleNewsAudio(parseInt(el.getAttribute('data-day'), 10));
+  }
+  else if(act === 'newsdone') onNewsDone(parseInt(el.getAttribute('data-day'), 10));
+  else if(act === 'actdone') onActDone(parseInt(el.getAttribute('data-day'), 10));
+  else if(act === 'pick') onPick(parseInt(el.getAttribute('data-day'), 10), parseInt(el.getAttribute('data-i'), 10), el);
+  else if(act === 'buy') onBuy(el.getAttribute('data-id'));
+  else if(act === 'equip') onEquip(el.getAttribute('data-id'));
+});
+
+/* ── start ── */
+render();
+})();
+</script>
+</body>
+</html>
